@@ -46,6 +46,7 @@ const RC=[{k:'axe',c:{wood:3,stone:2}},{k:'pick',c:{wood:3,stone:3}},{k:'fire',c
 const NT=[{hp:4,tool:'axe',loot:['wood',2,2]},{hp:5,tool:'pick',loot:['stone',1,2]},{hp:1,loot:['berry',2,2]}];
 let net={host:false,peer:null,conns:{},hc:null,me:'host',name:'',code:''},lobby=[],G=null,err='',slot=0,held=null,lastIn='',invKey='';
 const keys={},cam={x:CX,y:CY},mouse={x:0,y:0};
+const VER=2,PC={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
 
 /* ---------- мир: одинаков у всех по seed ---------- */
 function rng(s){return()=>(s=(s*1664525+1013904223)>>>0)/4294967296}
@@ -58,7 +59,7 @@ function genWorld(seed){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(m[y*W+x]||Math.hypot(x-CX,y-CY)<6)continue;
     const f=Math.max(0,Math.sin(x*.23+s1)*Math.sin(y*.19+s2)),g=Math.max(0,Math.sin(x*.31+s2)*Math.sin(y*.27+s1)),v=r(),pt=.02+.35*f*f,pr=.006+.12*g*g;
     const t=v<pt?0:v<pt+pr?1:v<pt+pr+.012?2:-1;
-    if(t>=0){const n={id:nodes.length,t,x,y,hp:NT[t].hp};nodes.push(n);nodeAt.set(y*W+x,n)}}
+    if(t>=0){const n={id:y*W+x,t,x,y,hp:NT[t].hp};nodes.push(n);nodeAt.set(y*W+x,n)}}
   return{map:m,nodes,nodeAt};
 }
 const live=n=>n&&!G.dead[n.id];
@@ -80,7 +81,11 @@ const send=m=>net.host?hostMsg('host',m):net.hc.send(m);
 function setupConn(c){net.conns[c.peer]=c;c.on('data',m=>hostMsg(c.peer,m));
   c.on('close',()=>{delete net.conns[c.peer];if(!G){lobby=lobby.filter(p=>p.id!==c.peer);lobby.forEach((p,i)=>p.color=COL[i]);sendLobby()}})}
 function hostMsg(pid,m){
-  if(m.t==='join'){if(lobby.length>=4||G)return;lobby.push({id:pid,name:String(m.name).slice(0,14),color:COL[lobby.length]});sendLobby()}
+  if(m.t==='join'){const c=net.conns[pid];
+    if(m.v!==VER){c&&c.send({t:'err',s:'У тебя другая версия игры: обнови страницу (Ctrl+F5) и зайди снова'});return}
+    if(lobby.length>=4){c&&c.send({t:'err',s:'Комната заполнена'});return}
+    const p={id:pid,name:String(m.name).slice(0,14),color:COL[lobby.length]};lobby.push(p);
+    if(G){addPlayer(pid,p.name,p.color);c.send({t:'start',seed:G.seed,l:lobby});bcast({t:'np',id:pid,n:p.name,c:p.color})}else sendLobby()}
   else if(m.t==='chat'){const p=lobby.find(x=>x.id===pid);if(!p)return;const o={t:'chat',n:p.name,c:p.color,s:String(m.s).slice(0,200)};bcast(o);addChat(o)}
   else if(G&&G.players[pid]){const p=G.players[pid];
     if(m.t==='in'){p.ix=Math.sign(+m.x||0);p.iy=Math.sign(+m.y||0)}
@@ -88,27 +93,31 @@ function hostMsg(pid,m){
 }
 function clientMsg(m){
   if(m.t==='lobby'){lobby=m.l;renderLobby()}else if(m.t==='chat')addChat(m);
+  else if(m.t==='err'){err=m.s;renderMenu()}
+  else if(m.t==='np'){if(G&&!G.players[m.id])addPlayer(m.id,m.n,m.c)}
   else if(m.t==='start'){lobby=m.l;G=newGame(m.seed,m.l);enterGame()}
   else if(m.t==='s'&&G){
-    for(const id in m.p){const p=G.players[id],a=m.p[id];p.x=a[0];p.y=a[1];p.face=a[2];p.mv=a[3];p.b=a[4];if(p.dx===undefined||Math.hypot(p.dx-p.x,p.dy-p.y)>2.5){p.dx=p.x;p.dy=p.y}p.inv=m.i[id]}
+    for(const id in m.p){const p=G.players[id],a=m.p[id];if(!p)continue;p.x=a[0];p.y=a[1];p.face=a[2];p.mv=a[3];p.b=a[4];if(p.dx===undefined||Math.hypot(p.dx-p.x,p.dy-p.y)>2.5){p.dx=p.x;p.dy=p.y}p.inv=m.i[id]}
     G.dead={};m.d.forEach(i=>G.dead[i]=1);G.S=m.s.map(a=>({id:a[0],t:a[1],x:a[2],y:a[3]}))}
 }
 const sendLobby=()=>{bcast({t:'lobby',l:lobby});renderLobby()};
 const code4=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('');
 function createRoom(){
-  net.name=$('#nm').value.trim()||'Хозяин';net.host=true;net.me='host';net.code=code4();net.peer=new Peer('fcol-'+net.code);
+  net.name=$('#nm').value.trim()||'Хозяин';net.host=true;net.me='host';net.code=code4();net.peer=new Peer('fcol-'+net.code,PC);
   net.peer.on('open',()=>{lobby=[{id:'host',name:net.name,color:COL[0]}];renderLobby()});
   net.peer.on('connection',setupConn);
-  net.peer.on('error',e=>{if(e.type==='unavailable-id'){net.peer.destroy();createRoom()}else{err='Сеть: '+e.type;renderMenu()}});
+  net.peer.on('disconnected',()=>setTimeout(()=>{if(!net.peer.destroyed)net.peer.reconnect()},1500));
+  net.peer.on('error',e=>{if(e.type==='unavailable-id'){net.peer.destroy();createRoom()}else if(e.type!=='peer-unavailable'){err='Сеть: '+e.type;renderMenu()}});
 }
 function joinRoom(){
-  net.name=$('#nm').value.trim()||'Гость';const code=$('#cd').value.trim().toUpperCase();if(!code)return;net.code=code;net.peer=new Peer();
+  net.name=$('#nm').value.trim()||'Гость';const code=$('#cd').value.trim().toUpperCase();if(!code)return;net.code=code;err='';net.peer=new Peer(PC);let tm;
+  const fail=s=>{clearTimeout(tm);try{net.peer.destroy()}catch(e){}err=s;renderMenu()};
   net.peer.on('open',id=>{net.me=id;net.hc=net.peer.connect('fcol-'+code,{reliable:true});
-    net.hc.on('open',()=>{net.hc.send({t:'join',name:net.name});$('#lb').innerHTML='<h1>Подключено</h1><p class="sub">Ждём список игроков…</p>'});
+    net.hc.on('open',()=>{clearTimeout(tm);net.hc.send({t:'join',name:net.name,v:VER});$('#lb').innerHTML='<h1>Подключено</h1><p class="sub">Ждём хоста…</p>'});
     net.hc.on('data',clientMsg);
-    net.hc.on('close',()=>{err='Хост отключился';G=null;location.reload()});
-    setTimeout(()=>{if(!net.hc.open){err='Комната '+code+' не найдена';renderMenu()}},9000)});
-  net.peer.on('error',e=>{err=e.type==='peer-unavailable'?'Комната '+code+' не найдена':'Сеть: '+e.type;renderMenu()});
+    net.hc.on('close',()=>{if(G)location.reload();else if(!err)fail('Хост отключился')});
+    tm=setTimeout(()=>{if(!net.hc.open)fail('Не удалось соединиться за 15 секунд: хост закрыл вкладку, неверный код или сеть блокирует прямое соединение')},15000)});
+  net.peer.on('error',e=>fail(e.type==='peer-unavailable'?'Комната '+code+' не найдена: проверь код, хост должен держать вкладку открытой':'Сеть: '+e.type));
 }
 
 /* ---------- лобби ---------- */
@@ -116,7 +125,7 @@ function renderMenu(){const h=location.hash.slice(1);
   $('#lb').innerHTML=`<h1>Колония</h1><p class="sub">Выживай, добывай, строй вместе с друзьями.</p>
   <div class="row"><input id="nm" placeholder="Твоё имя" maxlength="14" value="${net.name||''}"></div>
   <div class="row"><button id="mk" style="flex:1">Создать комнату</button></div>
-  <div class="row"><input id="cd" placeholder="Код комнаты" maxlength="4" value="${/^[A-Z]{4}$/i.test(h)?h.toUpperCase():''}"><button id="jn">Войти</button></div><div id="err">${err}</div>`;
+  <div class="row"><input id="cd" placeholder="Код комнаты" maxlength="4" value="${/^[A-Z]{4}$/i.test(h)?h.toUpperCase():net.code||''}"><button id="jn">Войти</button></div><div id="err">${err}</div>`;
   $('#mk').onclick=createRoom;$('#jn').onclick=joinRoom}
 function renderLobby(){if(G)return;$('#chat').style.display='block';
   const link=location.href.split('#')[0]+'#'+net.code;
@@ -126,7 +135,7 @@ function renderLobby(){if(G)return;$('#chat').style.display='block';
   if(net.host)$('#go').onclick=startGame}
 
 /* ---------- логика хоста ---------- */
-function newGame(seed,l){const g={...genWorld(seed),players:{},S:[],dead:{},respawn:{},time:0,nid:1};
+function newGame(seed,l){const g={...genWorld(seed),seed,players:{},S:[],dead:{},respawn:{},time:0,nid:1};
   l.forEach((p,i)=>g.players[p.id]={name:p.name,color:p.color,x:CX+(i%2?1.5:-1.5),y:CY+(i>1?2.5:.5),face:'d',mv:0,ix:0,iy:0,b:0,last:0,inv:Array(12).fill(null)});
   return g}
 function startGame(){const seed=Math.random()*1e9|0;G=newGame(seed,lobby);bcast({t:'start',seed,l:lobby});enterGame();
@@ -136,9 +145,9 @@ function startGame(){const seed=Math.random()*1e9|0;G=newGame(seed,lobby);bcast(
 function face(p,ix,iy){p.face=ix>0?'r':ix<0?'l':iy<0?'u':iy>0?'d':p.face}
 function tick(){const dt=.05;G.time+=dt;
   for(const k in G.players){const p=G.players[k];p.b=Math.max(0,p.b-dt);p.mv=p.ix||p.iy?1:0;face(p,p.ix,p.iy);mv(p,'x','y',p.ix,p.iy,p.b>0?6.5:4,dt)}
-  for(const id in G.respawn)if(G.time>=G.respawn[id]){delete G.respawn[id];delete G.dead[id];G.nodes[id].hp=NT[G.nodes[id].t].hp}}
+  for(const id in G.respawn)if(G.time>=G.respawn[id]){delete G.respawn[id];delete G.dead[id];{const n=G.nodeAt.get(+id);n.hp=NT[n.t].hp}}}
 function cmd(p,c){
-  if(c.k==='hit'){const n=G.nodes[c.id];if(!live(n)||Math.hypot(n.x+.5-p.x,n.y+.5-p.y)>2.4||G.time-p.last<.4)return;
+  if(c.k==='hit'){const n=G.nodeAt.get(c.id);if(!live(n)||Math.hypot(n.x+.5-p.x,n.y+.5-p.y)>2.4||G.time-p.last<.4)return;
     p.last=G.time;const d=NT[n.t];n.hp-=cnt(p.inv,d.tool)?2:1;
     if(n.hp<=0){G.dead[n.id]=1;G.respawn[n.id]=G.time+60;add(p.inv,d.loot[0],d.loot[1]+(Math.random()*(d.loot[2]+1)|0))}}
   else if(c.k==='craft'){const r=RC[c.i];if(!r||Object.keys(r.c).some(k=>cnt(p.inv,k)<r.c[k]))return;
@@ -172,8 +181,11 @@ function buildArt(){
   const wp={...P};SP.tree=spr(TREE,wp);SP.rock=spr(ROCK,P);SP.bush=spr(BUSH,P);SP.fire=spr(FIRE,P);
   const wall=[];for(let y=0;y<16;y++){let s='';for(let x=0;x<16;x++)s+=y%5===0||x%5===0?'T':y%2?'L':'t';wall.push(s)}
   SP.wall=spr(wall,{...P,L:'#b07a44'});
-  SP.hero={};for(const id in G.players){const c=G.players[id].color,pal={...P,c,C:shade(c,.7)};
-    SP.hero[id]={d:spr(HF,pal),u:spr(HB,pal),r:spr(HR,pal),l:spr(HR,pal,true)}}}
+  SP.hero={};for(const id in G.players)heroArt(id)}
+function heroArt(id){const c=G.players[id].color,pal={...P,c,C:shade(c,.7)};
+  return SP.hero[id]={d:spr(HF,pal),u:spr(HB,pal),r:spr(HR,pal),l:spr(HR,pal,true)}}
+function addPlayer(id,name,color){const i=Object.keys(G.players).length;
+  G.players[id]={name,color,x:CX+(i%2?1.5:-1.5),y:CY+(i>1?2.5:.5),face:'d',mv:0,ix:0,iy:0,b:0,last:0,inv:Array(12).fill(null)};if(SP.hero)heroArt(id)}
 
 /* ---------- интерфейс ---------- */
 function addChat(o){const d=document.createElement('div');d.innerHTML='<b></b> ';d.firstChild.style.color=o.c;d.firstChild.textContent=o.n+':';d.append(document.createTextNode(' '+o.s));$('#log').append(d);$('#log').scrollTop=1e9}
@@ -206,7 +218,7 @@ addEventListener('keyup',e=>keys[e.code]=0);
 
 /* ---------- кадр ---------- */
 let last=0,hitT=0;
-function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+function frame0(t){const dt=Math.min(.05,(t-last)/1000);last=t;
   if(cv.width!==innerWidth||cv.height!==innerHeight){cv.width=innerWidth;cv.height=innerHeight}
   ctx.imageSmoothingEnabled=false;
   const Z=zoom(),U=16*Z,me=G.players[net.me];
@@ -226,7 +238,7 @@ function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
   const dr=[];
   for(const n of G.nodes)if(n.x>=x0-1&&n.x<=x1&&n.y>=y0-1&&n.y<=y1+1&&live(n))dr.push({y:n.y+1,i:[n.t===0?SP.tree:n.t===1?SP.rock:SP.bush,n.x*16,n.y*16,16,16]});
   for(const s of G.S)dr.push({y:s.y+(s.t==='fire'?.9:1),fire:s.t==='fire',i:[s.t==='fire'?SP.fire:SP.wall,s.x*16,s.y*16,16,16],g:s});
-  for(const k in G.players){const p=G.players[k],sp=SP.hero[k][p.face],bob=p.mv?Math.abs(Math.sin(t/110))*1.5:0;
+  for(const k in G.players){const p=G.players[k],sp=(SP.hero[k]||heroArt(k))[p.face],bob=p.mv?Math.abs(Math.sin(t/110))*1.5:0;
     dr.push({y:p.dy,name:p.name,color:p.color,i:[sp,p.dx*16-6,p.dy*16-14-bob,12,14]})}
   dr.sort((a,b)=>a.y-b.y);
   for(const d of dr){const[im,wx,wy,w,h]=d.i,sx=Math.round(ox+wx*Z),sy=Math.round(oy+wy*Z);
@@ -237,6 +249,9 @@ function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
   const[mx,my]=toW(mouse.x,mouse.y),sl=me.inv[slot];
   if(sl&&(sl.k==='fire'||sl.k==='wall')){ctx.strokeStyle='#ffe08a';ctx.lineWidth=2;ctx.strokeRect(ox+Math.floor(mx)*U,oy+Math.floor(my)*U,U,U)}
   else{const n=nodeNear(mx,my,me);if(n){ctx.strokeStyle='#ffe08a';ctx.lineWidth=2;ctx.strokeRect(ox+n.x*U,oy+n.y*U,U,U)}}
-  renderUI();requestAnimationFrame(frame)}
+  renderUI()}
+function frame(t){try{frame0(t)}catch(e){dbg(e.message+' '+((e.stack||'').split('\n')[1]||''))}requestAnimationFrame(frame)}
+function dbg(s){let d=$('#dbg');if(!d){d=document.createElement('div');d.id='dbg';d.style.cssText='position:fixed;left:8px;bottom:70px;z-index:9;color:#f99;font:11px monospace;background:#000a;padding:4px 6px;max-width:60vw';document.body.append(d)}d.textContent='Ошибка: '+s}
+addEventListener('error',e=>dbg(e.message+' @'+e.lineno));
 renderMenu();
 </script></body></html>
