@@ -40,7 +40,7 @@ h1{margin:0 0 4px;font-size:30px;font-weight:normal;color:var(--ember)}
 .gr{display:grid;grid-template-columns:repeat(4,46px);gap:4px;margin-bottom:8px}
 #hud{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:none;gap:8px;z-index:3}
 .bw{width:116px;height:17px;background:#1b1510;border:2px solid var(--line);position:relative}.bw i{display:block;height:100%;width:100%}.bw span{position:absolute;left:3px;top:-1px;font-size:11px;text-shadow:1px 1px #000}
-body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input{-webkit-user-select:text;user-select:text}#pn,#log,#cr,#tab{touch-action:pan-y}
+body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea{-webkit-user-select:text;user-select:text}textarea{background:#1b1510;border:1px solid var(--line);color:var(--ink);border-radius:3px;padding:6px;font:11px monospace}details{margin-top:12px}summary{cursor:pointer}#pn,#log,#cr,#tab{touch-action:pan-y}
 #tc{display:none}.touch.ingame #tc{display:block}
 #joy{position:fixed;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:#e8dcc218;border:2px solid #e8dcc244;z-index:4}
 #knob{position:absolute;left:38px;top:38px;width:48px;height:48px;border-radius:50%;background:#e8dcc255;border:2px solid #e8dcc2aa}
@@ -52,12 +52,14 @@ body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-hig
 .touch .bw{width:92px}.touch #cb,.touch #help{display:none}.touch #top{top:100px}
 .touch.ingame #chat{top:150px;bottom:auto;right:10px;width:min(300px,62vw)}
 #toast{position:fixed;top:150px;left:50%;transform:translateX(-50%);max-width:80vw;background:#000a;padding:4px 10px;border-radius:3px;font-size:13px;display:none;z-index:8}
+#mbtn{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:8;display:none;padding:6px 12px;font-size:18px}.ingame #mbtn{display:block}
+#mn{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;z-index:9}#mn button{display:block;width:100%;margin:8px 0}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="top"><button id="cb">Крафт (C)</button><div id="cr"></div><div id="help">WASD — ходить · ЛКМ — бить, атаковать, ставить, есть, ломать · ПКМ или F — открыть сундук/печь/костёр · колесо или 1–9 — слот · E — бить ближайшее · Tab — игроки · C — крафт · Enter — чат</div></div>
 <div id="hotbar"></div><div id="tab"></div><div id="pn"></div><div id="hud"><div class="bw"><i id="b1" style="background:#c8443a"></i><span>❤ здоровье</span></div><div class="bw"><i id="b2" style="background:#d9923a"></i><span>🍖 сытость</span></div><div class="bw"><i id="b3" style="background:#4a9fd8"></i><span>❄ тепло</span></div></div>
 <div id="chat"><div id="log"></div><div id="em"></div><input id="ci" maxlength="200" placeholder="Enter — написать"></div>
-<div id="toast"></div><div id="tc"><div id="joy"><i id="knob"></i></div><div id="tb"><button id="tbc">🛠</button><button id="tbf">✋</button><button id="tbl">👥</button><button id="tbm">💬</button><button id="tbs">⛶</button></div><button id="ab">⚔</button></div>
+<button id="mbtn">☰</button><div id="mn"><div class="box"><h1 style="font-size:24px">Меню</h1><button id="mres">Продолжить</button><button id="mexit">Выйти в главное меню</button><p id="mwarn" class="sub" style="margin:8px 0 0"></p><div id="mx"></div></div></div><div id="toast"></div><div id="tc"><div id="joy"><i id="knob"></i></div><div id="tb"><button id="tbc">🛠</button><button id="tbf">✋</button><button id="tbl">👥</button><button id="tbm">💬</button><button id="tbs">⛶</button></div><button id="ab">⚔</button></div>
 <div id="lobby"><div class="box" id="lb"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
@@ -67,9 +69,9 @@ const W=72,H=72,COL=['#e0584a','#4aa3e0','#6fcf5a','#e0c14a'],CX=36,CY=36;
 const IT={wood:['🪵','Дерево'],stone:['🪨','Камень'],berry:['🍓','Ягоды'],axe:['🪓','Топор'],pick:['⛏️','Кирка'],fire:['🔥','Костёр'],wall:['🧱','Стена'],potion:['','Зелье бодрости'],sword:['','Меч'],spear:['','Копьё'],hammer:['','Строительный молот'],furnace:['','Печь'],chest:['','Сундук'],wmeat:['','Волчье мясо'],hide:['','Волчья шкура'],rchick:['','Сырая курятина'],cmeat:['','Жареное волчье мясо'],cchick:['','Жареная курятина'],feather:['','Перо']};
 const RC=[{k:'axe',c:{wood:3,stone:2}},{k:'pick',c:{wood:3,stone:3}},{k:'fire',c:{wood:5,stone:3}},{k:'wall',c:{wood:4}},{k:'potion',c:{berry:3}},{k:'sword',c:{wood:2,stone:4}},{k:'spear',c:{wood:4,stone:2}},{k:'hammer',c:{wood:3,stone:2}},{k:'furnace',c:{stone:10,wood:2}},{k:'chest',c:{wood:8}}];
 const NT=[{hp:4,tool:'axe',loot:['wood',2,2]},{hp:5,tool:'pick',loot:['stone',1,2]},{hp:1,loot:['berry',2,2]}];
-let net={host:false,peer:null,conns:{},hc:null,me:'host',name:'',code:''},lobby=[],G=null,err='',slot=0,held=null,lastIn='',invKey='',lastSl=-1,ghK='',heldB=null,hitB=0,ui=null,pk='';
-const keys={},cam={x:CX,y:CY},mouse={x:0,y:0};
-const VER=4,PL={fire:1,wall:1,furnace:1,chest:1},SOL={wall:1,chest:1,furnace:1},SHP={fire:4,wall:6,chest:8,furnace:8},CK={rchick:'cchick',wmeat:'cmeat'},FOOD={berry:[12,3],wmeat:[8,-6],rchick:[8,-6],cmeat:[30,5],cchick:[22,4]},PAL=[...COL,'#c77dff','#ff9f43','#2ee6c8','#f78fb3'],WP={sword:[22,1.9,.45,.5],spear:[16,2.7,.6,.8],fist:[5,1.3,.5,.5]},PC={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
+let net={host:false,peer:null,conns:{},hc:null,me:'host',name:'',code:''},lobby=[],G=null,err='',slot=0,held=null,lastIn='',invKey='',lastSl=-1,ghK='',heldB=null,hitB=0,ui=null,pk='',tapG=null;
+const keys={},cam={x:CX,y:CY};let mouse={x:0,y:0};
+const VER=4,PL={fire:1,wall:1,furnace:1,chest:1},SOL={wall:1,chest:1,furnace:1},SHP={fire:4,wall:6,chest:8,furnace:8},CK={rchick:'cchick',wmeat:'cmeat'},FOOD={berry:[12,3],wmeat:[8,-6],rchick:[8,-6],cmeat:[30,5],cchick:[22,4]},PAL=[...COL,'#c77dff','#ff9f43','#2ee6c8','#f78fb3'],WP={sword:[22,1.9,.45,.5],spear:[16,2.7,.6,.8],fist:[5,1.3,.5,.5]},PC={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}};
 net.col=PAL[0];
 
 /* ---------- мир: одинаков у всех по seed ---------- */
@@ -128,22 +130,22 @@ function clientMsg(m){
 }
 const sendLobby=()=>{bcast({t:'lobby',l:lobby});renderLobby()};
 const code4=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*24|0]).join('');
-function createRoom(){
+function createRoom(){if(typeof Peer==='undefined'){err=NOLIB;renderMenu();return}
   net.name=$('#nm').value.trim()||'Хозяин';net.host=true;net.me='host';net.code=code4();net.peer=new Peer('fcol-'+net.code,PC);
   net.peer.on('open',()=>{lobby=[{id:'host',name:net.name,color:net.col}];renderLobby()});
   net.peer.on('connection',setupConn);
   net.peer.on('disconnected',()=>setTimeout(()=>{if(!net.peer.destroyed)net.peer.reconnect()},1500));
-  net.peer.on('error',e=>{if(e.type==='unavailable-id'){net.peer.destroy();createRoom()}else if(e.type!=='peer-unavailable'){err='Сеть: '+e.type;renderMenu()}});
+  net.peer.on('error',e=>{if(e.type==='unavailable-id'){net.peer.destroy();createRoom()}else if(e.type!=='peer-unavailable'){err=netErr(e.type);renderMenu()}});
 }
-function joinRoom(){
+function joinRoom(){if(typeof Peer==='undefined'){err=NOLIB;renderMenu();return}
   net.name=$('#nm').value.trim()||'Гость';const code=$('#cd').value.trim().toUpperCase();if(!code)return;net.code=code;err='';net.peer=new Peer(PC);let tm;
   const fail=s=>{clearTimeout(tm);try{net.peer.destroy()}catch(e){}err=s;renderMenu()};
   net.peer.on('open',id=>{net.me=id;net.hc=net.peer.connect('fcol-'+code,{reliable:true});
     net.hc.on('open',()=>{clearTimeout(tm);net.hc.send({t:'join',name:net.name,v:VER,c:net.col});$('#lb').innerHTML='<h1>Подключено</h1><p class="sub">Ждём хоста…</p>'});
-    net.hc.on('data',clientMsg);
+    net.hc.on('data',clientMsg);net.hc.on('error',e=>fail('Ошибка соединения: '+(e.type||e)));const pc=net.hc.peerConnection;if(pc)pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='failed')fail('Не удалось пробиться через сеть (NAT). Попробуй Wi-Fi вместо мобильного интернета или другую сеть')};
     net.hc.on('close',()=>{if(G)location.reload();else if(!err)fail('Хост отключился')});
-    tm=setTimeout(()=>{if(!net.hc.open)fail('Не удалось соединиться за 15 секунд: хост закрыл вкладку, неверный код или сеть блокирует прямое соединение')},15000)});
-  net.peer.on('error',e=>fail(e.type==='peer-unavailable'?'Комната '+code+' не найдена: проверь код, хост должен держать вкладку открытой':'Сеть: '+e.type));
+    tm=setTimeout(()=>{if(!net.hc.open)fail('Не удалось соединиться за 15 секунд: хост закрыл вкладку, неверный код или сеть блокирует соединение. Если ты на мобильном интернете — попробуй Wi-Fi')},20000)});
+  net.peer.on('error',e=>fail(e.type==='peer-unavailable'?'Комната '+code+' не найдена: проверь код, хост должен держать вкладку открытой':netErr(e.type)));
 }
 
 /* ---------- лобби ---------- */
@@ -152,14 +154,16 @@ function renderMenu(){const h=location.hash.slice(1);
   <div class="row"><input id="nm" placeholder="Твоё имя" maxlength="14" value="${net.name||''}"></div>
   <p class="sub" style="margin:12px 0 0">Цвет ника</p><div class="row" style="flex-wrap:wrap">${PAL.map(c=>`<span class="sw${c===net.col?' on':''}" data-c="${c}" style="background:${c}"></span>`).join('')}</div>
   <div class="row"><button id="mk" style="flex:1">Создать комнату</button></div>
-  <div class="row"><input id="cd" placeholder="Код комнаты" maxlength="4" value="${/^[A-Z]{4}$/i.test(h)?h.toUpperCase():net.code||''}"><button id="jn">Войти</button></div><div id="err">${err}</div>`;
-  $('#mk').onclick=createRoom;$('#jn').onclick=joinRoom;document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{net.col=s.dataset.c;document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===s))})}
+  <div class="row"><input id="cd" placeholder="Код комнаты" maxlength="4" value="${/^[A-Z]{4}$/i.test(h)?h.toUpperCase():net.code||''}"><button id="jn">Войти</button></div><div id="err">${err}</div>
+  <details${/без сервера/.test(err)?' open':''}><summary class="sub">Не подключается? Режим без сервера</summary><p class="sub" style="font-size:13px;margin:6px 0">Работает, когда сайт соединений заблокирован (без VPN). Приглашения передаются вручную через мессенджер.</p><div class="row"><button id="mm" style="flex:1">Создать комнату</button><button id="mj2" style="flex:1">Войти по приглашению</button></div></details>`;
+  $('#mm').onclick=createManual;$('#mj2').onclick=()=>{net.name=$('#nm').value.trim()||'Гость';renderManualJoin()};$('#mk').onclick=createRoom;$('#jn').onclick=joinRoom;document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>{net.col=s.dataset.c;document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===s))})}
 function renderLobby(){if(G)return;$('#chat').style.display='block';
   const link=location.href.split('#')[0]+'#'+net.code;
-  $('#lb').innerHTML=`<p class="sub">Код комнаты</p><div class="code">${net.code}</div><p class="sub" style="font-size:12px;word-break:break-all">${link}</p>
+  $('#lb').innerHTML=`${net.manual?'<p class="sub">Комната без сервера</p>':`<p class="sub">Код комнаты</p><div class="code">${net.code}</div><p class="sub" style="font-size:12px;word-break:break-all">${link}</p>`}
   ${lobby.map(p=>`<div class="pl"><span class="dot" style="background:${p.color}"></span>${p.name.replace(/</g,'&lt;')}${p.id==='host'?' (хост)':''}</div>`).join('')}
-  <div class="row" style="margin-top:16px">${net.host?'<button id="go" style="flex:1">Начать игру</button>':'<span class="sub">Ждём, пока хост начнёт…</span>'}</div>`;
-  if(net.host)$('#go').onclick=startGame}
+  ${net.host?inviteUI():''}
+  <div class="row" style="margin-top:16px">${net.host?'<button id="go" style="flex:1">Начать игру</button>':'<span class="sub">Ждём, пока хост начнёт…</span>'}<button id="lv">Выйти</button></div>`;
+  if(net.host)$('#go').onclick=startGame;$('#lv').onclick=leave;if(net.host)bindInvite()}
 
 /* ---------- логика хоста ---------- */
 function mkP(name,color,i){return{name,color,x:CX+(i%2?1.5:-1.5),y:CY+(i>1?2.5:.5),face:'d',mv:0,ix:0,iy:0,b:0,last:0,sl:0,gh:0,hp:100,hu:100,wm:100,sw:0,hurt:0,dd:0,inv:Array(12).fill(null)}}
@@ -261,7 +265,7 @@ function renderUI(){const inv=G.players[net.me].inv,key=JSON.stringify(inv)+slot
     return`<button data-i="${i}" ${ok?'':'disabled'}><img src="${IC[r.k]}" class="ci"> ${IT[r.k][1]} — ${Object.entries(r.c).map(([k,n])=>n+' '+IT[k][1].toLowerCase()).join(', ')}</button>`}).join('');
   $('#cr').querySelectorAll('button').forEach(b=>b.onclick=()=>send({t:'cmd',c:{k:'craft',i:+b.dataset.i}}))}
 $('#cb').onclick=()=>{const c=$('#cr');c.style.display=c.style.display==='block'?'none':'block'};
-function enterGame(){['#top','#chat'].forEach(s=>$(s).style.display=s==='#top'?'flex':'block');$('#hotbar').style.display='flex';$('#hud').style.display='flex';$('#lobby').style.display='none';document.body.classList.add('ingame');if(TOUCH)$('#chat').style.display='none';buildArt();requestAnimationFrame(frame)}
+function enterGame(){['#top','#chat'].forEach(s=>$(s).style.display=s==='#top'?'flex':'block');$('#hotbar').style.display='flex';$('#hud').style.display='flex';$('#lobby').style.display='none';$('#lb').innerHTML='';document.body.classList.add('ingame');if(TOUCH)$('#chat').style.display='none';buildArt();requestAnimationFrame(frame)}
 const cv=$('#cv'),ctx=cv.getContext('2d',{alpha:false});
 const zoom=()=>Math.max(2,Math.round(innerWidth/480));
 const toW=(px,py)=>{const z=zoom()*16;return[(px-cv.width/2)/z+cam.x,(py-cv.height/2)/z+cam.y]};
@@ -282,7 +286,7 @@ addEventListener('keydown',e=>{if(document.activeElement.tagName==='INPUT'||!G)r
   if(e.code==='Enter'){e.preventDefault();$('#ci').focus()}
   else if(e.code==='KeyC')$('#cb').click();
   else if(e.code==='KeyF')interact();
-  else if(e.code==='Escape')ui=null;
+  else if(e.code==='Escape'){if(ui)ui=null;else menu()}
   else if(/^Digit[1-9]$/.test(e.code)){slot=+e.code.slice(5)-1;invKey=''}
   else if(e.code==='KeyE'){const me=G.players[net.me];let b=null,bd=2.4;for(const n of G.nodes)if(live(n)&&Math.abs(n.x-me.x)<3&&Math.abs(n.y-me.y)<3){const d=Math.hypot(n.x+.5-me.x,n.y+.5-me.y);if(d<bd){bd=d;b=n}}if(b)send({t:'cmd',c:{k:'hit',id:b.id}})}});
 addEventListener('keyup',e=>{keys[e.code]=0;if(e.code==='Tab')$('#tab').style.display='none'});
@@ -321,11 +325,14 @@ function frame0(t){const dt=Math.min(.05,(t-last)/1000);last=t;
     if(d.hero)drawHero(d.hero,G.players[d.hero],sx,sy,Z,t);else if(d.mob)drawMob(d.mob,sx,sy,Z,t);else ctx.drawImage(im,sx,sy,w*Z,h*Z);if(d.s&&d.s.c)drawCook(d.s,sx,sy,Z);
     if(d.name){ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillStyle='#000';ctx.fillText(d.name,sx+w*Z/2+1,sy-3);ctx.fillStyle=d.color;ctx.fillText(d.name,sx+w*Z/2,sy-4)}}
   for(let i=G.pt.length-1;i>=0;i--){const q=G.pt[i];q.l-=dt;if(q.l<=0){G.pt.splice(i,1);continue}q.x+=q.vx*dt;q.y+=q.vy*dt;q.vh-=9*dt;q.h=Math.max(0,q.h+q.vh*dt);ctx.fillStyle=q.c;ctx.fillRect(Math.round(ox+q.x*U),Math.round(oy+(q.y-q.h)*U),2*Z,2*Z)}
-  const myH=hold(net.me,me);let gh=0;if(PL[myH]){const[gx,gy]=toW(mouse.x,mouse.y);gh=[Math.floor(gx),Math.floor(gy)]}
+  const myH=hold(net.me,me);let gh=0;if(PL[myH]){if(TOUCH){const v={d:[0,1],u:[0,-1],l:[-1,0],r:[1,0]}[me.face]||[0,1];gh=tapG&&t-tapG.t<2500?[tapG.x,tapG.y]:[Math.floor(me.dx+v[0]),Math.floor(me.dy-.2+v[1])]}else{const[gx,gy]=toW(mouse.x,mouse.y);gh=[Math.floor(gx),Math.floor(gy)]}}
   const gk=gh?gh.join():'';if(gk!==ghK){ghK=gk;if(net.host)me.gh=gh;else send({t:'gh',x:gh?gh[0]:-1,y:gh?gh[1]:0})}
   for(const k in G.players){const p=G.players[k],g=k===net.me?gh:p.gh,hk=hold(k,p);if(!g||!PL[hk]||p.dd>0)continue;
     const gx=ox+g[0]*U,gy=oy+g[1]*U,i=g[1]*W+g[0],ok=G.map[i]!==3&&!live(G.nodeAt.get(i))&&!strAt(g[0],g[1])&&Math.hypot(g[0]+.5-p.dx,g[1]+.5-p.dy)<=4.5;
-    ctx.globalAlpha=.55;ctx.drawImage(SP.ic[hk],gx,gy,U,U);ctx.globalAlpha=1;ctx.strokeStyle=ok?p.color:'#e0584a';ctx.lineWidth=2;ctx.strokeRect(gx+1,gy+1,U-2,U-2)}
+    ctx.fillStyle=ok?'rgba(111,207,90,.38)':'rgba(224,88,74,.45)';ctx.fillRect(gx,gy,U,U);
+    ctx.globalAlpha=.8;if(hk==='wall')ctx.drawImage(SP.wall,gx,gy-8*Z,U,24*Z);else ctx.drawImage(SP.ic[hk],gx,gy,U,U);ctx.globalAlpha=1;
+    ctx.strokeStyle=ok?(k===net.me?'#fff':p.color):'#e0584a';ctx.lineWidth=3;ctx.setLineDash([6,5]);ctx.lineDashOffset=-t/60;ctx.strokeRect(gx+1,gy+1,U-2,U-2);ctx.setLineDash([]);
+    if(k===net.me){ctx.strokeStyle='#ffffff40';ctx.lineWidth=1;ctx.beginPath();ctx.arc(ox+p.dx*U,oy+(p.dy-.5)*U,4.5*U,0,7);ctx.stroke()}}
   const nt=Math.max(0,-Math.sin(G.time%240/240*6.283));
   if(nt>.02){const q=TOUCH?.5:1;if(ov.width!==(cv.width*q|0)||ov.height!==(cv.height*q|0)){ov.width=cv.width*q;ov.height=cv.height*q}
     const o=ov.getContext('2d');o.setTransform(q,0,0,q,0,0);o.globalCompositeOperation='source-over';o.clearRect(0,0,cv.width,cv.height);o.fillStyle=`rgba(8,12,40,${.62*nt})`;o.fillRect(0,0,cv.width,cv.height);o.globalCompositeOperation='destination-out';
@@ -374,12 +381,11 @@ function icon(rows,pal){rows=rows.filter(r=>r);const s=spr(rows,pal),c=document.
 function drawHero(k,p,sx,sy,Z,t){
   const H=SP.hero[k]||heroArt(k),f=p.face,side=f==='l'||f==='r',mg=p.mv,ph=Math.floor(t/120)%4,hk=hold(k,p),ic=hk&&SP.ic[hk];
   const lg=side?SP.legs.s[mg&&ph%2===0?0:1]:SP.legs.f[mg?[1,0,2,0][ph]:0],up=mg&&ph%2?Z:0;
-  const itm=()=>{if(!ic)return;const sc=.75,sg=f==='l'||f==='u'?-1:1,q=(t-(p.swT||-1e9))/230;let a=.5*sg,ox=0,oy=0;
-    if(q>=0&&q<1){if(hk==='spear'){const s=Math.sin(q*Math.PI)*6;ox=f==='r'?s:f==='l'?-s:0;oy=f==='d'?s:f==='u'?-s:0}else a=sg*(-1.4+2.6*q)}
+  const itm=()=>{if(!ic)return;const sc=.75,sg=f==='l'||f==='u'?-1:1,q=(t-(p.swT||-1e9))/230;const dr=hk==='axe'||hk==='pick',bs=dr?{d:3.14,u:0,r:1.57,l:-1.57}[f]-(hk==='axe'?.8:0):.5*sg;let a=bs,ox=0,oy=0;
+    if(q>=0&&q<1){if(hk==='spear'){const s=Math.sin(q*Math.PI)*6;ox=f==='r'?s:f==='l'?-s:0;oy=f==='d'?s:f==='u'?-s:0}else a=dr?bs+sg*(-1.1+2.2*q):sg*(-1.4+2.6*q)}
     ctx.save();ctx.translate(sx+((sg>0?10.5:1.5)+ox)*Z,sy-up+((mg&&ph%2?7:8)+oy)*Z);ctx.rotate(a);ctx.drawImage(ic,-8*sc*Z,-10*sc*Z,16*sc*Z,16*sc*Z);ctx.restore()};
-  if(p.hurt)ctx.filter='brightness(1.9) saturate(.3)';
-  ctx.drawImage(lg,sx,sy+10*Z,12*Z,4*Z);if(f==='u')itm();ctx.drawImage(H[f],sx,sy-up,12*Z,10*Z);if(f!=='u')itm();
-  ctx.filter='none';
+  const T=p.hurt?fl:x=>x;
+  ctx.drawImage(T(lg),sx,sy+10*Z,12*Z,4*Z);if(f==='u')itm();ctx.drawImage(T(H[f]),sx,sy-up,12*Z,10*Z);if(f!=='u')itm();
   if(p.hp<100){ctx.fillStyle='#000a';ctx.fillRect(sx,sy+16*Z,12*Z,Z);ctx.fillStyle='#d9435a';ctx.fillRect(sx,sy+16*Z,12*Z*p.hp/100,Z)}}
 addEventListener('wheel',e=>{if(G&&!e.target.closest('#chat')){slot=(slot+(e.deltaY>0?1:11))%12;invKey=''}},{passive:true});
 ['😀','😂','😎','😡','👍','❤️','🔥','💀'].forEach(e=>{const b=document.createElement('button');b.textContent=e;b.onclick=()=>{$('#ci').value+=e;$('#ci').focus()};$('#em').append(b)});
@@ -390,11 +396,9 @@ function mkWall(){const c=document.createElement('canvas');c.width=16;c.height=2
     if(y===6)col='#6b4424';if(y===23||i===0||i===15)col='#2a1a0c';x.fillStyle=col;x.fillRect(i,y,1,1)}return c}
 function wallIcon(){const c=document.createElement('canvas');c.width=c.height=16;c.getContext('2d').drawImage(SP.wall,0,8,16,16,0,0,16,16);return c}
 function drawCook(s,sx,sy,Z){if(s.c===2){ctx.font='bold '+5*Z+'px monospace';ctx.textAlign='center';ctx.fillStyle='#ffe08a';ctx.fillText('✔',sx+8*Z,sy-Z)}else if(s.c>0){ctx.fillStyle='#000a';ctx.fillRect(sx+2*Z,sy-2*Z,12*Z,2*Z);ctx.fillStyle='#ffb347';ctx.fillRect(sx+2*Z,sy-2*Z,12*Z*s.c,2*Z)}}
-function drawMob(m,sx,sy,Z,t){const w=m.t==='w',f=m.mvg?Math.floor(t/150)%2:0,im=(w?SP.wolf:SP.chick)[f],pw=im.width,ph=im.height,bob=f?-Z:0;
+function drawMob(m,sx,sy,Z,t){const w=m.t==='w',f=m.mvg?Math.floor(t/150)%2:0,im=(a=>m.hurt?fl(a):a)((w?SP.wolf:SP.chick)[f]),pw=im.width,ph=im.height,bob=f?-Z:0;
   ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(sx+pw*Z/2,sy+ph*Z,pw*Z*.4,Z*1.5,0,0,7);ctx.fill();
-  if(m.hurt)ctx.filter='brightness(1.9) saturate(.3)';
-  if(m.face<0){ctx.save();ctx.translate(sx+pw*Z,sy+bob);ctx.scale(-1,1);ctx.drawImage(im,0,0,pw*Z,ph*Z);ctx.restore()}else ctx.drawImage(im,sx,sy+bob,pw*Z,ph*Z);
-  ctx.filter='none'}
+  if(m.face<0){ctx.save();ctx.translate(sx+pw*Z,sy+bob);ctx.scale(-1,1);ctx.drawImage(im,0,0,pw*Z,ph*Z);ctx.restore()}else ctx.drawImage(im,sx,sy+bob,pw*Z,ph*Z)}
 function interact(px,py){if(!G)return;const me=G.players[net.me];let s=null;
   if(px!==undefined){const[wx,wy]=toW(px,py);s=strAt(Math.floor(wx),Math.floor(wy))}
   else{let bd=2.6;for(const q of G.S){if(q.t==='wall')continue;const d=Math.hypot(q.x+.5-me.dx,q.y+.5-me.dy);if(d<bd){bd=d;s=q}}}
@@ -448,8 +452,8 @@ $('#joy').addEventListener('touchstart',e=>{e.preventDefault();const t=e.changed
 $('#joy').addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===jid)jset(t)},{passive:false});
 $('#joy').addEventListener('touchend',jend);$('#joy').addEventListener('touchcancel',jend);
 function actFace(){if(!G)return;const me=G.players[net.me],v={d:[0,1],u:[0,-1],l:[-1,0],r:[1,0]}[me.face]||[0,1];act(me.dx+v[0],me.dy-.2+v[1])}
-$('#ab').addEventListener('touchstart',e=>{e.preventDefault();actFace()},{passive:false});
-cv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];mouse={x:t.clientX,y:t.clientY};if(G){const[wx,wy]=toW(t.clientX,t.clientY);act(wx,wy)}},{passive:false});
+$('#ab').addEventListener('touchstart',e=>{e.preventDefault();tapG=null;actFace()},{passive:false});
+cv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];mouse={x:t.clientX,y:t.clientY};if(G){const[wx,wy]=toW(t.clientX,t.clientY);tapG={x:Math.floor(wx),y:Math.floor(wy),t:performance.now()};act(wx,wy)}},{passive:false});
 cv.addEventListener('touchmove',e=>{e.preventDefault();const t=e.changedTouches[0];mouse={x:t.clientX,y:t.clientY}},{passive:false});
 addEventListener('touchend',()=>{held=null;heldB=null});
 $('#tbc').onclick=()=>$('#cb').click();$('#tbf').onclick=()=>interact();
@@ -457,6 +461,42 @@ $('#tbl').onclick=()=>{const e=$('#tab');e.style.display=e.style.display==='bloc
 $('#tbm').onclick=()=>{const c=$('#chat');c.style.display=c.style.display==='block'?'none':'block';$('#toast').style.display='none'};
 $('#tbs').onclick=()=>{const d=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else if(d.requestFullscreen)d.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})};
 if(!document.fullscreenEnabled)$('#tbs').style.display='none';
+const FL=new WeakMap();
+function fl(im){let c=FL.get(im);if(!c){c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(255,70,70,.65)';x.fillRect(0,0,c.width,c.height);FL.set(im,c)}return c}
+function leave(){try{net.peer&&net.peer.destroy()}catch(e){}history.replaceState(null,'',location.pathname+location.search);location.reload()}
+function menu(v){const m=$('#mn');v=v===undefined?m.style.display!=='flex':v;if(v)menuInvite();if(v)$('#mwarn').textContent=net.host&&Object.keys(net.conns).length?'Ты хост: игра закончится для всех игроков.':'';m.style.display=v?'flex':'none'}
+$('#mbtn').onclick=()=>menu(true);$('#mres').onclick=()=>menu(false);$('#mexit').onclick=leave;
+const NOLIB='Библиотека соединений не загрузилась. Попробуй «Режим без сервера» ниже';
+const netErr=ty=>['server-error','network','socket-error','socket-closed','browser-incompatible'].includes(ty)?'Сервер соединений недоступен (у тебя он может быть заблокирован). Открой «Режим без сервера» ниже':'Сеть: '+ty;
+class MConn{constructor(pc,id){this.pc=pc;this.peer=id;this.h={};this.dc=null;this.dead=false;pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='failed')this.emit('close')}}
+  get open(){return !!this.dc&&this.dc.readyState==='open'}get peerConnection(){return this.pc}
+  attach(dc){this.dc=dc;dc.onopen=()=>this.emit('open');dc.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}this.emit('data',m)};dc.onclose=()=>this.emit('close')}
+  on(ev,f){(this.h[ev]=this.h[ev]||[]).push(f)}
+  emit(ev,a){if(ev==='close'){if(this.dead)return;this.dead=true}(this.h[ev]||[]).forEach(f=>f(a))}
+  send(m){this.dc.send(JSON.stringify(m))}close(){try{this.pc.close()}catch(e){}}}
+const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function pack(o){let u=new TextEncoder().encode(JSON.stringify(o)),z='';if(typeof CompressionStream!=='undefined'){u=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());z='z'}return z+b64(u)}
+async function unpack(s){s=s.trim().replace(/\s+/g,'');const z=s[0]==='z';if(z)s=s.slice(1);let u=unb64(s);if(z)u=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());return JSON.parse(new TextDecoder().decode(u))}
+const iceDone=pc=>new Promise(r=>{if(pc.iceGatheringState==='complete')return r();const f=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',f);r()}};pc.addEventListener('icegatheringstatechange',f);setTimeout(r,5000)});
+const copy=s=>{try{navigator.clipboard.writeText(s)}catch(e){}};
+function createManual(){net.name=$('#nm').value.trim()||'Хозяин';net.host=true;net.manual=true;net.me='host';net.code='';lobby=[{id:'host',name:net.name,color:net.col}];renderLobby()}
+async function newInvite(){const id='m'+(net.mseq=(net.mseq||0)+1),pc=new RTCPeerConnection(PC.config),c=new MConn(pc,id);c.attach(pc.createDataChannel('g'));setupConn(c);
+  c.on('open',()=>{if(net.pend&&net.pend.c===c)net.pend=null});
+  await pc.setLocalDescription(await pc.createOffer());await iceDone(pc);net.pend={c,code:await pack({id,d:pc.localDescription})}}
+function inviteUI(){const p=net.pend;return`<details${p||net.manual?' open':''}><summary class="sub">Позвать друга без сервера</summary><p class="sub" style="font-size:13px;margin:6px 0">1) Создай приглашение и отправь другу текст. 2) Его ответ вставь сюда и нажми «Подключить».</p><button id="mi">Создать приглашение</button>${p?`<textarea id="mo" readonly rows="3" style="width:100%;margin-top:6px" onclick="this.select()">${p.code}</textarea><button id="mc">Скопировать приглашение</button><textarea id="ma" rows="3" placeholder="Вставь ответ друга сюда" style="width:100%;margin-top:6px"></textarea><button id="mjn">Подключить друга</button><p id="mst" class="sub" style="font-size:12px;margin:4px 0 0"></p>`:''}</details>`}
+function bindInvite(){const again=()=>G?menuInvite():renderLobby();$('#mi').onclick=async()=>{$('#mi').textContent='Создаю…';try{await newInvite()}catch(e){err='Не получилось: '+e.message}again()};
+  if(net.pend){$('#mc').onclick=()=>copy(net.pend.code);$('#mjn').onclick=async()=>{try{await net.pend.c.pc.setRemoteDescription((await unpack($('#ma').value)).d);$('#mst').textContent='Соединяю… если не подключилось за 20 секунд, создай новое приглашение'}catch(e){$('#mst').textContent='Неверный ответ: '+e.message}}}}
+function menuInvite(){$('#mx').innerHTML=net.host?inviteUI():'';if(net.host)bindInvite()}
+function renderManualJoin(){$('#lb').innerHTML=`<h1>Вход по приглашению</h1><p class="sub">Вставь текст приглашения от хоста:</p><textarea id="ji" rows="4" style="width:100%"></textarea><div class="row"><button id="jb" style="flex:1">Создать ответ</button><button id="jx">Назад</button></div><div id="jo"></div><div id="err">${err}</div>`;$('#jb').onclick=joinManual;$('#jx').onclick=()=>{err='';renderMenu()}}
+async function joinManual(){try{const o=await unpack($('#ji').value),pc=new RTCPeerConnection(PC.config),c=new MConn(pc,'host');net.hc=c;net.me=o.id;
+    pc.ondatachannel=e=>c.attach(e.channel);
+    c.on('open',()=>{c.send({t:'join',name:net.name,v:VER,c:net.col});$('#lb').innerHTML='<h1>Подключено</h1><p class="sub">Ждём хоста…</p>'});
+    c.on('data',clientMsg);c.on('close',()=>{if(G)location.reload();else{err='Хост отключился или соединение не удалось';renderMenu()}});
+    await pc.setRemoteDescription(o.d);await pc.setLocalDescription(await pc.createAnswer());await iceDone(pc);
+    const code=await pack({d:pc.localDescription});
+    $('#jo').innerHTML=`<p class="sub" style="margin-top:10px">Отправь этот ответ хосту:</p><textarea readonly rows="4" style="width:100%" onclick="this.select()">${code}</textarea><button id="jc">Скопировать ответ</button><p class="sub" style="font-size:12px">Когда хост вставит ответ, соединение установится само.</p>`;$('#jc').onclick=()=>copy(code)}
+  catch(e){$('#err').textContent='Не получилось: '+e.message}}
 function dbg(s){let d=$('#dbg');if(!d){d=document.createElement('div');d.id='dbg';d.style.cssText='position:fixed;left:8px;bottom:70px;z-index:9;color:#f99;font:11px monospace;background:#000a;padding:4px 6px;max-width:60vw';document.body.append(d)}d.textContent='Ошибка: '+s}
 addEventListener('error',e=>dbg(e.message+' @'+e.lineno));
 renderMenu();
